@@ -33,10 +33,61 @@ else
   C_BG_GREEN="" C_BG_YELLOW="" C_BG_RED=""
 fi
 
-ok()   { echo -e "${C_BGREEN}✔${C_RESET} $*"; }
-warn() { echo -e "${C_BYELLOW}▲${C_RESET} $*"; }
-err()  { echo -e "${C_BRED}✖${C_RESET} $*"; }
-info() { echo -e "${C_BCYAN}➜${C_RESET} $*"; }
+# ------------------------------------------------------------------ Stable Box Engine
+BOX_W=62
+
+repeat_char() {
+  local ch="$1" n="$2" out=""
+  while [ "$n" -gt 0 ]; do
+    out+="$ch"
+    n=$((n - 1))
+  done
+  printf '%s' "$out"
+}
+
+strip_ansi() {
+  printf '%s' "$1" | sed -E $'s/\033\\[[0-9;]*[a-zA-Z]//g'
+}
+
+box_top() {
+  printf '%s+%s+%s\n' "$C_BCYAN" "$(repeat_char '-' "$BOX_W")" "$C_RESET"
+}
+
+box_sep() {
+  printf '%s+%s+%s\n' "$C_BCYAN" "$(repeat_char '-' "$BOX_W")" "$C_RESET"
+}
+
+box_bot() {
+  printf '%s+%s+%s\n' "$C_BCYAN" "$(repeat_char '-' "$BOX_W")" "$C_RESET"
+}
+
+# Prints a single line inside | ... | with exact right-border alignment
+# regardless of ANSI escape sequences. Uses strictly 1-cell ASCII characters.
+box_row() {
+  local content="$1"
+  local plain vis_len pad
+  plain="$(strip_ansi "$content")"
+  vis_len="${#plain}"
+  local max_inner=$((BOX_W - 2))
+  if [ "$vis_len" -gt "$max_inner" ]; then
+    content="${plain:0:$((max_inner - 3))}..."
+    vis_len="$max_inner"
+  fi
+  pad=$((max_inner - vis_len))
+  printf '%s|%s %s%*s %s|%s\n' "$C_BCYAN" "$C_RESET" "$content" "$pad" "" "$C_BCYAN" "$C_RESET"
+}
+
+box_kv() {
+  local key="$1" val="$2"
+  local kfmt
+  kfmt="$(printf '%-18s' "$key")"
+  box_row "${C_DIM}${kfmt}${C_RESET}: ${val}"
+}
+
+ok()   { printf '%s[OK]%s %s\n' "$C_BGREEN" "$C_RESET" "$*"; }
+warn() { printf '%s[!]%s  %s\n' "$C_BYELLOW" "$C_RESET" "$*"; }
+err()  { printf '%s[X]%s  %s\n' "$C_BRED" "$C_RESET" "$*"; }
+info() { printf '%s[>]%s  %s\n' "$C_BCYAN" "$C_RESET" "$*"; }
 
 # ------------------------------------------------------------------ Helpers
 need_root() {
@@ -87,9 +138,9 @@ raspi_bootro_conf() {
 
 fmt_state() {
   case "$1" in
-    enabled|yes|tmpfs|device*) echo -e "${C_BYELLOW}${1}${C_RESET}" ;;
-    disabled|no|kosong/nonaktif) echo -e "${C_GREEN}${1}${C_RESET}" ;;
-    *) echo -e "${C_DIM}${1}${C_RESET}" ;;
+    enabled|yes|tmpfs|device*) printf '%s%s%s' "$C_BYELLOW" "$1" "$C_RESET" ;;
+    disabled|no|kosong/nonaktif) printf '%s%s%s' "$C_GREEN" "$1" "$C_RESET" ;;
+    *) printf '%s%s%s' "$C_DIM" "$1" "$C_RESET" ;;
   esac
 }
 
@@ -107,31 +158,52 @@ show_overlay_status() {
   [ -f /etc/systemd/journald.conf.d/gpa.conf ] && j_vol="yes"
 
   echo ""
-  echo -e "${C_BCYAN}╭──────────────────────────────────────────────────────────╮${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_WHITE}GPA FIELD TOOL${C_RESET} ${C_DIM}— OverlayFS & Maintenance Manager${C_RESET}"
-  echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Device${C_RESET}            : ${C_WHITE}${model}${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Host / IP${C_RESET}         : ${C_CYAN}$(hostname)${C_RESET} ${C_DIM}(${ip:-no-ip})${C_RESET}"
-  echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
+  box_top
+  box_row "${C_WHITE}GPA FIELD TOOL${C_RESET} ${C_DIM}- OverlayFS & Maintenance Manager${C_RESET}"
+  box_sep
+  box_kv "Device" "${C_WHITE}${model}${C_RESET}"
+  box_kv "Host / IP" "${C_CYAN}$(hostname)${C_RESET} ${C_DIM}(${ip:-no-ip})${C_RESET}"
+  box_sep
 
   if is_overlay_active; then
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET}  : ${C_BG_YELLOW} ● AKTIF (Read-Only Overlay) ${C_RESET}"
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_YELLOW}⚠ Perubahan sistem akan hilang setelah reboot!${C_RESET}"
+    box_kv "Status OverlayFS" "${C_BG_YELLOW} AKTIF (Read-Only Overlay) ${C_RESET}"
+    box_row "${C_YELLOW}[!] Perubahan sistem akan hilang setelah reboot.${C_RESET}"
   elif [ -n "$or_val" ] || [ "$rpi_ov" = "enabled" ]; then
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET}  : ${C_BG_YELLOW} ● SIAP AKTIF (Menunggu Reboot) ${C_RESET}"
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_YELLOW}⟳ Konfigurasi overlay sudah dipasang, aktif setelah reboot.${C_RESET}"
+    box_kv "Status OverlayFS" "${C_BG_YELLOW} SIAP AKTIF (Menunggu Reboot) ${C_RESET}"
+    box_row "${C_YELLOW}[!] Konfigurasi overlay terpasang, aktif setelah reboot.${C_RESET}"
   else
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET}  : ${C_BG_GREEN} ● NONAKTIF (RootFS Normal RW) ${C_RESET}"
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_GREEN}✔ RootFS tulis-baca normal (aman install/uninstall).${C_RESET}"
+    box_kv "Status OverlayFS" "${C_BG_GREEN} NONAKTIF (RootFS Normal RW) ${C_RESET}"
+    box_row "${C_GREEN}[OK] RootFS normal RW (aman untuk install / uninstall).${C_RESET}"
   fi
 
-  echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Root mount (/)${C_RESET}    : ${C_WHITE}${src:-unknown}${C_RESET} ${C_DIM}(${fs:-unknown})${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}overlayroot.conf${C_RESET}  : $(fmt_state "${or_val:-kosong/nonaktif}")"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config ovl${C_RESET}  : $(fmt_state "$rpi_ov")"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config bro${C_RESET}  : $(fmt_state "$rpi_bro")"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Journald volatile${C_RESET} : $(fmt_state "$j_vol")"
-  echo -e "${C_BCYAN}╰──────────────────────────────────────────────────────────╯${C_RESET}"
+  box_sep
+  box_kv "Root mount (/)" "${C_WHITE}${src:-unknown}${C_RESET} ${C_DIM}(${fs:-unknown})${C_RESET}"
+  box_kv "overlayroot.conf" "$(fmt_state "${or_val:-kosong/nonaktif}")"
+  box_kv "raspi-config ovl" "$(fmt_state "$rpi_ov")"
+  box_kv "raspi-config bro" "$(fmt_state "$rpi_bro")"
+  box_kv "Journald volatile" "$(fmt_state "$j_vol")"
+  box_bot
+}
+
+show_menu() {
+  echo ""
+  box_top
+  box_row "${C_WHITE}MENU AKSI${C_RESET}"
+  box_sep
+  box_row "${C_BYELLOW}[1]${C_RESET} Matikan OverlayFS   ${C_DIM}(Disable overlayroot/raspi + Reboot)${C_RESET}"
+  box_row "${C_BGREEN}[2]${C_RESET} Aktifkan OverlayFS  ${C_DIM}(Mode produksi tahan mati listrik)${C_RESET}"
+  box_row "${C_BRED}[3]${C_RESET} Uninstall Penuh GPA ${C_DIM}(V2 + Legacy, backup otomatis)${C_RESET}"
+  box_row "${C_BCYAN}[4]${C_RESET} Cek Ulang Status    ${C_DIM}(Refresh informasi OverlayFS)${C_RESET}"
+  box_row "${C_DIM}[0] Keluar${C_RESET}"
+  box_bot
+}
+
+pause_tty() {
+  if [ -r /dev/tty ]; then
+    echo ""
+    printf '%sTekan [Enter] untuk kembali ke menu...%s' "$C_DIM" "$C_RESET"
+    read -r _ </dev/tty || true
+  fi
 }
 
 ask_reboot() {
@@ -145,7 +217,7 @@ ask_reboot() {
   fi
   local ans=""
   if [ -r /dev/tty ]; then
-    echo -ne "${C_BYELLOW}⟳ Reboot Raspberry Pi sekarang agar perubahan aktif? [Y/n]: ${C_RESET}"
+    printf '%s[?] Reboot Raspberry Pi sekarang agar perubahan aktif? [Y/n]: %s' "$C_BYELLOW" "$C_RESET"
     read -r ans </dev/tty || true
   fi
   if [[ -z "$ans" || "$ans" =~ ^[Yy]$ ]]; then
@@ -161,8 +233,9 @@ do_disable_overlay() {
   local reboot_mode="${1:-prompt}"
   local changed=0
 
+  echo ""
   if is_overlay_active && command -v overlayroot-chroot >/dev/null 2>&1; then
-    info "Menonaktifkan ${C_WHITE}overlayroot${C_RESET} melalui ${C_CYAN}overlayroot-chroot${C_RESET}..."
+    info "Menonaktifkan ${C_WHITE}overlayroot${C_RESET} via ${C_CYAN}overlayroot-chroot${C_RESET}..."
     overlayroot-chroot /bin/bash -c '
       if [ -f /etc/overlayroot.conf ]; then
         if grep -qE "^[[:space:]]*overlayroot=" /etc/overlayroot.conf; then
@@ -214,6 +287,7 @@ do_enable_overlay() {
   need_root
   local reboot_mode="${1:-prompt}"
 
+  echo ""
   if is_overlay_active; then
     warn "OverlayFS saat ini sudah ${C_BYELLOW}AKTIF${C_RESET}."
     return 0
@@ -246,8 +320,8 @@ do_uninstall_gpa() {
   need_root
   local no_backup="${1:-0}"
 
+  echo ""
   if is_overlay_active; then
-    echo ""
     err "${C_BG_RED} DITOLAK ${C_RESET} ${C_BRED}OverlayFS masih AKTIF!${C_RESET}"
     warn "Pilih menu ${C_WHITE}[1] Matikan OverlayFS${C_RESET} lalu reboot terlebih dahulu."
     return 1
@@ -314,10 +388,8 @@ for arg in "$@"; do
   esac
 done
 
-# Otomatis cek & tampilkan status OverlayFS saat dijalankan
-show_overlay_status
-
 if [ -n "$ACTION" ]; then
+  show_overlay_status
   case "$ACTION" in
     status) exit 0 ;;
     disable) do_disable_overlay "$REBOOT_MODE"; exit 0 ;;
@@ -328,27 +400,24 @@ fi
 
 # Menu Interaktif (membaca dari /dev/tty agar jalan saat di-pipe via wget/curl)
 if [ ! -r /dev/tty ]; then
+  show_overlay_status
   warn "Mode non-interaktif terdeteksi. Gunakan flag: ${C_WHITE}--status | --disable | --enable | --uninstall${C_RESET}"
   exit 0
 fi
 
 while true; do
+  [ -t 1 ] && clear || true
+  show_overlay_status
+  show_menu
   echo ""
-  echo -e "${C_WHITE}  MENU AKSI${C_RESET}"
-  echo -e "  ${C_BYELLOW}[1]${C_RESET} Matikan OverlayFS  ${C_DIM}(Disable overlayroot / raspi-config + Reboot)${C_RESET}"
-  echo -e "  ${C_BGREEN}[2]${C_RESET} Aktifkan OverlayFS ${C_DIM}(Mode produksi tahan mati listrik + Reboot)${C_RESET}"
-  echo -e "  ${C_BRED}[3]${C_RESET} Uninstall Penuh GPA ${C_DIM}(V2 + Legacy lama, backup otomatis)${C_RESET}"
-  echo -e "  ${C_BCYAN}[4]${C_RESET} Cek Ulang Status   ${C_DIM}(Refresh informasi OverlayFS)${C_RESET}"
-  echo -e "  ${C_DIM}[0] Keluar${C_RESET}"
-  echo -e "${C_DIM}────────────────────────────────────────────────────────────${C_RESET}"
-  echo -ne "${C_BCYAN}❯ Pilih menu [0-4]: ${C_RESET}"
+  printf '%s> Pilih menu [0-4]: %s' "$C_BCYAN" "$C_RESET"
   read -r choice </dev/tty || exit 0
   case "$choice" in
-    1) do_disable_overlay "prompt" ;;
-    2) do_enable_overlay "prompt" ;;
-    3) do_uninstall_gpa 0 ;;
-    4) show_overlay_status ;;
-    0) echo -e "${C_DIM}Keluar. Sampai jumpa!${C_RESET}"; exit 0 ;;
-    *) err "Pilihan tidak dikenal: ${choice}" ;;
+    1) do_disable_overlay "prompt"; pause_tty ;;
+    2) do_enable_overlay "prompt"; pause_tty ;;
+    3) do_uninstall_gpa 0 || true; pause_tty ;;
+    4) ;;
+    0) echo ""; ok "Selesai."; exit 0 ;;
+    *) err "Pilihan tidak dikenal: ${choice}"; pause_tty ;;
   esac
 done
