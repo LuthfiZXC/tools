@@ -108,26 +108,29 @@ show_overlay_status() {
 
   echo ""
   echo -e "${C_BCYAN}╭──────────────────────────────────────────────────────────╮${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_WHITE}GPA FIELD TOOL${C_RESET} ${C_DIM}— OverlayFS & Maintenance Manager${C_RESET}         ${C_BCYAN}│${C_RESET}"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_WHITE}GPA FIELD TOOL${C_RESET} ${C_DIM}— OverlayFS & Maintenance Manager${C_RESET}"
   echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
-  printf "${C_BCYAN}│${C_RESET}  ${C_DIM}%-16s${C_RESET} : ${C_WHITE}%-37.37s${C_RESET}${C_BCYAN}│${C_RESET}\n" "Device" "$model"
-  printf "${C_BCYAN}│${C_RESET}  ${C_DIM}%-16s${C_RESET} : ${C_CYAN}%-37.37s${C_RESET}${C_BCYAN}│${C_RESET}\n" "Host / IP" "$(hostname) (${ip:-no-ip})"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Device${C_RESET}            : ${C_WHITE}${model}${C_RESET}"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Host / IP${C_RESET}         : ${C_CYAN}$(hostname)${C_RESET} ${C_DIM}(${ip:-no-ip})${C_RESET}"
   echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
 
   if is_overlay_active; then
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET} : ${C_BG_YELLOW} ● AKTIF (Read-Only Overlay) ${C_RESET}       ${C_BCYAN}│${C_RESET}"
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_YELLOW}⚠ Perubahan sistem akan hilang setelah reboot!${C_RESET}          ${C_BCYAN}│${C_RESET}"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET}  : ${C_BG_YELLOW} ● AKTIF (Read-Only Overlay) ${C_RESET}"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_YELLOW}⚠ Perubahan sistem akan hilang setelah reboot!${C_RESET}"
+  elif [ -n "$or_val" ] || [ "$rpi_ov" = "enabled" ]; then
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET}  : ${C_BG_YELLOW} ● SIAP AKTIF (Menunggu Reboot) ${C_RESET}"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_YELLOW}⟳ Konfigurasi overlay sudah dipasang, aktif setelah reboot.${C_RESET}"
   else
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET} : ${C_BG_GREEN} ● NONAKTIF (RootFS Normal RW) ${C_RESET}     ${C_BCYAN}│${C_RESET}"
-    echo -e "${C_BCYAN}│${C_RESET}  ${C_GREEN}✔ RootFS tulis-baca normal (aman install/uninstall).${C_RESET}    ${C_BCYAN}│${C_RESET}"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET}  : ${C_BG_GREEN} ● NONAKTIF (RootFS Normal RW) ${C_RESET}"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_GREEN}✔ RootFS tulis-baca normal (aman install/uninstall).${C_RESET}"
   fi
 
   echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Root mount (/)${C_RESET}   : ${C_WHITE}${src:-unknown}${C_RESET} ${C_DIM}(${fs:-unknown})${C_RESET}"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}overlayroot.conf${C_RESET} : $(fmt_state "${or_val:-kosong/nonaktif}")"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config ovl${C_RESET} : $(fmt_state "$rpi_ov")"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config bro${C_RESET} : $(fmt_state "$rpi_bro")"
-  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Journald volatile${C_RESET}: $(fmt_state "$j_vol")"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Root mount (/)${C_RESET}    : ${C_WHITE}${src:-unknown}${C_RESET} ${C_DIM}(${fs:-unknown})${C_RESET}"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}overlayroot.conf${C_RESET}  : $(fmt_state "${or_val:-kosong/nonaktif}")"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config ovl${C_RESET}  : $(fmt_state "$rpi_ov")"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config bro${C_RESET}  : $(fmt_state "$rpi_bro")"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Journald volatile${C_RESET} : $(fmt_state "$j_vol")"
   echo -e "${C_BCYAN}╰──────────────────────────────────────────────────────────╯${C_RESET}"
 }
 
