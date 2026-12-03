@@ -10,10 +10,38 @@
 #   ... | sudo bash -s -- --uninstall [--no-backup]
 set -euo pipefail
 
+# ------------------------------------------------------------------ ANSI Colors
+if [ -z "${NO_COLOR:-}" ]; then
+  C_RESET=$'\033[0m'
+  C_BOLD=$'\033[1m'
+  C_DIM=$'\033[2m'
+  C_CYAN=$'\033[36m'
+  C_BCYAN=$'\033[1;36m'
+  C_GREEN=$'\033[32m'
+  C_BGREEN=$'\033[1;32m'
+  C_YELLOW=$'\033[33m'
+  C_BYELLOW=$'\033[1;33m'
+  C_RED=$'\033[31m'
+  C_BRED=$'\033[1;31m'
+  C_WHITE=$'\033[1;37m'
+  C_BG_GREEN=$'\033[42;30;1m'
+  C_BG_YELLOW=$'\033[43;30;1m'
+  C_BG_RED=$'\033[41;37;1m'
+else
+  C_RESET="" C_BOLD="" C_DIM="" C_CYAN="" C_BCYAN="" C_GREEN="" C_BGREEN=""
+  C_YELLOW="" C_BYELLOW="" C_RED="" C_BRED="" C_WHITE=""
+  C_BG_GREEN="" C_BG_YELLOW="" C_BG_RED=""
+fi
+
+ok()   { echo -e "${C_BGREEN}✔${C_RESET} $*"; }
+warn() { echo -e "${C_BYELLOW}▲${C_RESET} $*"; }
+err()  { echo -e "${C_BRED}✖${C_RESET} $*"; }
+info() { echo -e "${C_BCYAN}➜${C_RESET} $*"; }
+
 # ------------------------------------------------------------------ Helpers
 need_root() {
   if [ "$(id -u)" -ne 0 ]; then
-    echo "ERROR: Aksi ini butuh akses root. Jalankan dengan 'sudo bash'."
+    err "${C_BRED}Aksi ini butuh akses root.${C_RESET} Jalankan dengan ${C_WHITE}sudo bash${C_RESET}."
     exit 1
   fi
 }
@@ -57,6 +85,14 @@ raspi_bootro_conf() {
   fi
 }
 
+fmt_state() {
+  case "$1" in
+    enabled|yes|tmpfs|device*) echo -e "${C_BYELLOW}${1}${C_RESET}" ;;
+    disabled|no|kosong/nonaktif) echo -e "${C_GREEN}${1}${C_RESET}" ;;
+    *) echo -e "${C_DIM}${1}${C_RESET}" ;;
+  esac
+}
+
 show_overlay_status() {
   local model="Raspberry Pi"
   [ -r /proc/device-tree/model ] && model="$(tr -d '\0' </proc/device-tree/model)"
@@ -68,45 +104,52 @@ show_overlay_status() {
   rpi_ov="$(raspi_overlay_conf)"
   rpi_bro="$(raspi_bootro_conf)"
   j_vol="no"
-  [ -f /etc/systemd/journald.conf.d/gpa.conf ] && j_vol="yes (/etc/systemd/journald.conf.d/gpa.conf)"
+  [ -f /etc/systemd/journald.conf.d/gpa.conf ] && j_vol="yes"
 
   echo ""
-  echo "=============================================="
-  echo "  GPA Field Tool — Status OverlayFS"
-  echo "  Device   : $model"
-  echo "  Hostname : $(hostname) | IP: ${ip:-none}"
-  echo "=============================================="
-  printf "  Root mount (/)       : %s (%s)\n" "${src:-unknown}" "${fs:-unknown}"
+  echo -e "${C_BCYAN}╭──────────────────────────────────────────────────────────╮${C_RESET}"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_WHITE}GPA FIELD TOOL${C_RESET} ${C_DIM}— OverlayFS & Maintenance Manager${C_RESET}         ${C_BCYAN}│${C_RESET}"
+  echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
+  printf "${C_BCYAN}│${C_RESET}  ${C_DIM}%-16s${C_RESET} : ${C_WHITE}%-37.37s${C_RESET}${C_BCYAN}│${C_RESET}\n" "Device" "$model"
+  printf "${C_BCYAN}│${C_RESET}  ${C_DIM}%-16s${C_RESET} : ${C_CYAN}%-37.37s${C_RESET}${C_BCYAN}│${C_RESET}\n" "Host / IP" "$(hostname) (${ip:-no-ip})"
+  echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
+
   if is_overlay_active; then
-    echo "  Status OverlayFS     : AKTIF (Read-Only Overlay)"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET} : ${C_BG_YELLOW} ● AKTIF (Read-Only Overlay) ${C_RESET}       ${C_BCYAN}│${C_RESET}"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_YELLOW}⚠ Perubahan sistem akan hilang setelah reboot!${C_RESET}          ${C_BCYAN}│${C_RESET}"
   else
-    echo "  Status OverlayFS     : NONAKTIF (RootFS Normal RW)"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Status OverlayFS${C_RESET} : ${C_BG_GREEN} ● NONAKTIF (RootFS Normal RW) ${C_RESET}     ${C_BCYAN}│${C_RESET}"
+    echo -e "${C_BCYAN}│${C_RESET}  ${C_GREEN}✔ RootFS tulis-baca normal (aman install/uninstall).${C_RESET}    ${C_BCYAN}│${C_RESET}"
   fi
-  printf "  /etc/overlayroot.conf: %s\n" "${or_val:-kosong/nonaktif}"
-  printf "  raspi-config overlay : %s\n" "$rpi_ov"
-  printf "  raspi-config boot-ro : %s\n" "$rpi_bro"
-  printf "  Journald volatile    : %s\n" "$j_vol"
-  echo "=============================================="
+
+  echo -e "${C_BCYAN}├──────────────────────────────────────────────────────────┤${C_RESET}"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Root mount (/)${C_RESET}   : ${C_WHITE}${src:-unknown}${C_RESET} ${C_DIM}(${fs:-unknown})${C_RESET}"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}overlayroot.conf${C_RESET} : $(fmt_state "${or_val:-kosong/nonaktif}")"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config ovl${C_RESET} : $(fmt_state "$rpi_ov")"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}raspi-config bro${C_RESET} : $(fmt_state "$rpi_bro")"
+  echo -e "${C_BCYAN}│${C_RESET}  ${C_DIM}Journald volatile${C_RESET}: $(fmt_state "$j_vol")"
+  echo -e "${C_BCYAN}╰──────────────────────────────────────────────────────────╯${C_RESET}"
 }
 
 ask_reboot() {
   local mode="${1:-prompt}"
   if [ "$mode" = "yes" ]; then
-    echo "==> Melakukan reboot sekarang..."
+    info "Melakukan reboot sekarang..."
     reboot
   elif [ "$mode" = "no" ]; then
-    echo "==> Reboot dilewati (--no-reboot). Jalankan 'sudo reboot' agar perubahan aktif."
+    warn "Reboot dilewati (--no-reboot). Jalankan ${C_WHITE}sudo reboot${C_RESET} agar perubahan aktif."
     return 0
   fi
   local ans=""
   if [ -r /dev/tty ]; then
-    read -r -p "Reboot Raspberry Pi sekarang agar perubahan aktif? [Y/n] " ans </dev/tty || true
+    echo -ne "${C_BYELLOW}⟳ Reboot Raspberry Pi sekarang agar perubahan aktif? [Y/n]: ${C_RESET}"
+    read -r ans </dev/tty || true
   fi
   if [[ -z "$ans" || "$ans" =~ ^[Yy]$ ]]; then
-    echo "==> Melakukan reboot..."
+    info "Melakukan reboot..."
     reboot
   else
-    echo "==> Reboot ditunda. Jalankan 'sudo reboot' secara manual."
+    warn "Reboot ditunda. Jalankan ${C_WHITE}sudo reboot${C_RESET} secara manual."
   fi
 }
 
@@ -116,7 +159,7 @@ do_disable_overlay() {
   local changed=0
 
   if is_overlay_active && command -v overlayroot-chroot >/dev/null 2>&1; then
-    echo "==> Menonaktifkan overlayroot via overlayroot-chroot..."
+    info "Menonaktifkan ${C_WHITE}overlayroot${C_RESET} melalui ${C_CYAN}overlayroot-chroot${C_RESET}..."
     overlayroot-chroot /bin/bash -c '
       if [ -f /etc/overlayroot.conf ]; then
         if grep -qE "^[[:space:]]*overlayroot=" /etc/overlayroot.conf; then
@@ -132,7 +175,7 @@ do_disable_overlay() {
     local cur_val
     cur_val="$(overlayroot_conf_val /etc/overlayroot.conf)"
     if [ -n "$cur_val" ]; then
-      echo "==> Menonaktifkan /etc/overlayroot.conf..."
+      info "Menonaktifkan ${C_WHITE}/etc/overlayroot.conf${C_RESET}..."
       sed -i 's/^[[:space:]]*overlayroot=.*/overlayroot=""/' /etc/overlayroot.conf
       changed=1
     fi
@@ -144,23 +187,23 @@ do_disable_overlay() {
 
   if command -v raspi-config >/dev/null 2>&1; then
     if [ "$(raspi_overlay_conf)" = "enabled" ] || is_overlay_active; then
-      echo "==> Menonaktifkan OverlayFS via raspi-config..."
+      info "Menonaktifkan OverlayFS via ${C_CYAN}raspi-config${C_RESET}..."
       raspi-config nonint do_overlayfs 1 || true
       changed=1
     fi
     if [ "$(raspi_bootro_conf)" = "enabled" ]; then
-      echo "==> Menonaktifkan boot read-only via raspi-config..."
+      info "Menonaktifkan boot read-only via ${C_CYAN}raspi-config${C_RESET}..."
       raspi-config nonint do_bootro 1 || true
       changed=1
     fi
   fi
 
   if [ "$changed" = 0 ] && ! is_overlay_active; then
-    echo "==> OverlayFS sudah NONAKTIF (rootfs normal RW). Tidak perlu reboot."
+    ok "OverlayFS sudah ${C_BGREEN}NONAKTIF${C_RESET} (rootfs normal RW). Tidak perlu reboot."
     return 0
   fi
 
-  echo "==> OverlayFS berhasil dinonaktifkan pada konfigurasi boot."
+  ok "OverlayFS berhasil dinonaktifkan pada konfigurasi boot."
   ask_reboot "$reboot_mode"
 }
 
@@ -169,11 +212,11 @@ do_enable_overlay() {
   local reboot_mode="${1:-prompt}"
 
   if is_overlay_active; then
-    echo "==> OverlayFS saat ini sudah AKTIF."
+    warn "OverlayFS saat ini sudah ${C_BYELLOW}AKTIF${C_RESET}."
     return 0
   fi
 
-  echo "==> Memasang overlayroot..."
+  info "Memasang paket ${C_WHITE}overlayroot${C_RESET}..."
   apt-get update -qq >/dev/null 2>&1 || true
   apt-get install -y -qq overlayroot >/dev/null 2>&1 || true
 
@@ -192,7 +235,7 @@ EOF
   sed -i 's/^#RuntimeWatchdogSec=.*/RuntimeWatchdogSec=10/' /etc/systemd/system.conf 2>/dev/null \
     || echo "RuntimeWatchdogSec=10" >> /etc/systemd/system.conf
 
-  echo "==> OverlayFS siap aktif setelah reboot."
+  ok "OverlayFS siap aktif setelah reboot."
   ask_reboot "$reboot_mode"
 }
 
@@ -202,8 +245,8 @@ do_uninstall_gpa() {
 
   if is_overlay_active; then
     echo ""
-    echo "ERROR: OverlayFS masih AKTIF! Uninstall akan hilang setelah reboot."
-    echo "Pilih menu [1] Matikan OverlayFS lalu reboot terlebih dahulu."
+    err "${C_BG_RED} DITOLAK ${C_RESET} ${C_BRED}OverlayFS masih AKTIF!${C_RESET}"
+    warn "Pilih menu ${C_WHITE}[1] Matikan OverlayFS${C_RESET} lalu reboot terlebih dahulu."
     return 1
   fi
 
@@ -213,12 +256,12 @@ do_uninstall_gpa() {
     [ -d /etc/gpa ] && to_save+=(etc/gpa)
     [ -d /var/lib/gpa ] && to_save+=(var/lib/gpa)
     if [ "${#to_save[@]}" -gt 0 ]; then
-      echo "==> Membuat backup ke $backup_file..."
+      info "Membuat backup ke ${C_CYAN}$backup_file${C_RESET}..."
       tar -czf "$backup_file" -C / "${to_save[@]}" 2>/dev/null || true
     fi
   fi
 
-  echo "==> Menghentikan & menghapus semua layanan GPA-V2 dan legacy..."
+  info "Menghentikan & menghapus layanan GPA-V2 dan legacy..."
   for svc in gpa-backend gpa-maintenance gpa-rs485d gpa-nano-bridge gpa-usb-power nano-bridge gpa-usb-recover; do
     systemctl stop "$svc" 2>/dev/null || true
     systemctl disable "$svc" 2>/dev/null || true
@@ -226,7 +269,7 @@ do_uninstall_gpa() {
   done
   systemctl daemon-reload 2>/dev/null || true
 
-  echo "==> Menghapus file, config, & data GPA..."
+  info "Menghapus file, config, & data GPA..."
   rm -rf /opt/gpa /etc/gpa /var/lib/gpa /var/log/gpa
   rm -f /etc/udev/rules.d/99-gpa-usb-serial.rules
   rm -f /etc/modprobe.d/gpa-usbcore.conf
@@ -247,8 +290,8 @@ do_uninstall_gpa() {
   udevadm control --reload-rules 2>/dev/null || true
 
   echo ""
-  echo "==> Uninstall penuh GPA selesai (0 sisa, user SSH gpa-node tetap aman)."
-  [ "$no_backup" = 0 ] && [ -f "$backup_file" ] && echo "    Backup: $backup_file"
+  ok "${C_BGREEN}Uninstall penuh GPA selesai (0 sisa, user SSH gpa-node tetap aman).${C_RESET}"
+  [ "$no_backup" = 0 ] && [ -f "$backup_file" ] && info "Backup tersimpan di: ${C_CYAN}$backup_file${C_RESET}"
 }
 
 # ------------------------------------------------------------------ Args / Menu
@@ -282,26 +325,27 @@ fi
 
 # Menu Interaktif (membaca dari /dev/tty agar jalan saat di-pipe via wget/curl)
 if [ ! -r /dev/tty ]; then
-  echo "Mode non-interaktif terdeteksi. Gunakan flag: --status | --disable | --enable | --uninstall"
+  warn "Mode non-interaktif terdeteksi. Gunakan flag: ${C_WHITE}--status | --disable | --enable | --uninstall${C_RESET}"
   exit 0
 fi
 
 while true; do
   echo ""
-  echo "Pilih aksi:"
-  echo "  1) Matikan OverlayFS (Disable + Reboot)"
-  echo "  2) Aktifkan OverlayFS (Enable + Reboot)"
-  echo "  3) Uninstall Penuh GPA-V2 & Legacy (dengan backup)"
-  echo "  4) Cek Ulang Status OverlayFS"
-  echo "  0) Keluar"
-  echo "----------------------------------------------"
-  read -r -p "Pilihan [0-4]: " choice </dev/tty || exit 0
+  echo -e "${C_WHITE}  MENU AKSI${C_RESET}"
+  echo -e "  ${C_BYELLOW}[1]${C_RESET} Matikan OverlayFS  ${C_DIM}(Disable overlayroot / raspi-config + Reboot)${C_RESET}"
+  echo -e "  ${C_BGREEN}[2]${C_RESET} Aktifkan OverlayFS ${C_DIM}(Mode produksi tahan mati listrik + Reboot)${C_RESET}"
+  echo -e "  ${C_BRED}[3]${C_RESET} Uninstall Penuh GPA ${C_DIM}(V2 + Legacy lama, backup otomatis)${C_RESET}"
+  echo -e "  ${C_BCYAN}[4]${C_RESET} Cek Ulang Status   ${C_DIM}(Refresh informasi OverlayFS)${C_RESET}"
+  echo -e "  ${C_DIM}[0] Keluar${C_RESET}"
+  echo -e "${C_DIM}────────────────────────────────────────────────────────────${C_RESET}"
+  echo -ne "${C_BCYAN}❯ Pilih menu [0-4]: ${C_RESET}"
+  read -r choice </dev/tty || exit 0
   case "$choice" in
     1) do_disable_overlay "prompt" ;;
     2) do_enable_overlay "prompt" ;;
     3) do_uninstall_gpa 0 ;;
     4) show_overlay_status ;;
-    0) echo "Selesai."; exit 0 ;;
-    *) echo "Pilihan tidak dikenal." ;;
+    0) echo -e "${C_DIM}Keluar. Sampai jumpa!${C_RESET}"; exit 0 ;;
+    *) err "Pilihan tidak dikenal: ${choice}" ;;
   esac
 done
