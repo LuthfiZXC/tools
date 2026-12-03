@@ -1,56 +1,35 @@
 # GPA Field Tools
 
-Kumpulan script **standalone** untuk maintenance Raspberry Pi 4B / 5 di lapangan tanpa perlu `git clone` repo utama dulu. Cukup jalankan langsung lewat `wget` atau `curl`.
+Kumpulan script **standalone** untuk maintenance Raspberry Pi 4B / 5 di lapangan tanpa perlu `git clone` repo utama. Cukup jalankan 1 baris `wget`.
 
 ---
 
-## 1. Cek Status OverlayFS (Read-Only RootFS)
+## Menu Utama (Auto-Cek OverlayFS + Enable / Disable / Uninstall)
+Saat dijalankan, script ini **otomatis mengecek status OverlayFS** lalu menampilkan menu interaktif untuk **Disable OverlayFS**, **Enable OverlayFS**, atau **Uninstall Penuh GPA**:
+
 ```bash
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay-status.sh | bash
+wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay.sh | sudo bash
 ```
 
-## 2. Matikan OverlayFS (Otomatis `overlayroot` & `raspi-config`)
+### Mode Langsung Tanpa Menu (Opsional)
 ```bash
-# Dengan konfirmasi reboot:
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay-disable.sh | sudo bash
+# Cek status saja
+wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay.sh | bash -s -- --status
 
-# Langsung reboot otomatis:
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay-disable.sh | sudo bash -s -- --reboot
+# Matikan OverlayFS & langsung reboot
+wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay.sh | sudo bash -s -- --disable --reboot
 
-# Tanpa reboot dulu:
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay-disable.sh | sudo bash -s -- --no-reboot
-```
+# Aktifkan OverlayFS & langsung reboot
+wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay.sh | sudo bash -s -- --enable --reboot
 
-## 3. Aktifkan OverlayFS (Mode Produksi Tahan Mati Listrik)
-```bash
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay-enable.sh | sudo bash
-```
-
-## 4. Uninstall Penuh GPA-V2 & Legacy Lama
-Menghapus seluruh service, `/opt/gpa`, `/etc/gpa`, `/var/lib/gpa`, udev, sudoers, user sistem `gpa`, serta folder legacy `/home/gpa-node/GPA-*` (**aman — tidak pernah menghapus user SSH `gpa-node`**). Otomatis menolak jalan jika OverlayFS masih aktif.
-```bash
-# Dengan backup otomatis data & config ke /root/gpa-uninstall-*.tar.gz:
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/gpa-uninstall-all.sh | sudo bash
-
-# Hapus total tanpa backup:
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/gpa-uninstall-all.sh | sudo bash -s -- --no-backup
+# Uninstall penuh GPA-V2 + sisa legacy lama (aman, user SSH gpa-node tidak dihapus)
+wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay.sh | sudo bash -s -- --uninstall
 ```
 
 ---
 
-## Alur Cepat Migrasi Site Lawas (Copy-Paste)
-```bash
-# 1. Matikan overlay & reboot (jika aktif)
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay-disable.sh | sudo bash -s -- --reboot
-
-# --- Setelah Pi hidup kembali ---
-# 2. Pastikan overlay sudah NONAKTIF
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/overlay-status.sh | bash
-
-# 3. Uninstall penuh versi lama
-wget -qO- https://raw.githubusercontent.com/LuthfiZXC/tools/main/gpa-uninstall-all.sh | sudo bash
-
-# 4. Install GPA-V2 terbaru
-git clone -b dev/audit-hardening-redesign https://github.com/LuthfiZXC/GPA-V2.git ~/GPA-V2
-cd ~/GPA-V2 && sudo ./gpa.sh install
-```
+## Script Terpisah (Jika Ingin Panggil Satu Per Satu)
+- `overlay-status.sh` — Cek status OverlayFS saja
+- `overlay-disable.sh` — Matikan OverlayFS saja (`--reboot` / `--no-reboot`)
+- `overlay-enable.sh` — Aktifkan OverlayFS saja
+- `gpa-uninstall-all.sh` — Uninstall penuh GPA-V2 + legacy lama (`--no-backup` opsional)
